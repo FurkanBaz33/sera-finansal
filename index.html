@@ -100,6 +100,7 @@
             <option value="Gider">Gider</option>
         </select>
         <select id="tur"></select>
+        <input type="text" id="tur_manuel" placeholder="Gider Türü" style="display: none; width: 180px;">
         <input type="text" id="aciklama" placeholder="Açıklama / Not (Örn: Nakliye, İşçilik vb.)" style="width: 250px;">
         <input type="number" id="tutar" placeholder="Tutar (₺)" step="0.01" style="width: 100px;">
         <button onclick="kaydet()">Kaydet</button>
@@ -219,7 +220,7 @@
         window.activeTimeBtn = null;
 
         const gelirTurleri = ["Yıldız Bal", "Muz Satışı", "Devlet Desteği", "Fide Satışı", "Diğer Gelir"];
-        const giderTurleri = ["Elektrik", "Su", "İlaç", "İşçilik", "Gübre", "Emlak Vergisi", "Öşür", "DSİ", "Dağıtılan Pay", "Naylon Çekimi", "Naylon", "Diğer"];
+        <!-- const giderTurleri = ["Elektrik", "Su", "İlaç", "İşçilik", "Gübre", "Emlak Vergisi", "Öşür", "DSİ", "Dağıtılan Pay", "Naylon Çekimi", "Naylon", "Diğer"]; -->
 
         window.openTab = function(evt, tabName) {
             let i, tabcontent, tablinks;
@@ -240,12 +241,22 @@
         window.updateTurler = function() {
             const islem = document.getElementById('islem_tipi').value;
             const turSelect = document.getElementById('tur');
-            turSelect.innerHTML = '';
-            const turler = islem === 'Gelir' ? gelirTurleri : giderTurleri;
-            turler.forEach(t => {
-                let opt = document.createElement('option'); opt.value = t; opt.innerText = t;
-                turSelect.appendChild(opt);
-            });
+            const turManuel = document.getElementById('tur_manuel');
+
+            if (islem === 'Gelir') {
+                turSelect.style.display = 'inline-block';
+                turManuel.style.display = 'none';
+                turSelect.innerHTML = '';
+                gelirTurleri.forEach(t => {
+                    let opt = document.createElement('option'); 
+                    opt.value = t; 
+                    opt.innerText = t;
+                    turSelect.appendChild(opt);
+                });
+            } else {
+                turSelect.style.display = 'none';
+                turManuel.style.display = 'inline-block';
+            }
         };
 
         window.setTableFilter = function(filter) {
@@ -287,7 +298,17 @@
             if(!db) return alert("Veritabanı bağlantısı yok.");
             const tarih = document.getElementById('tarih').value;
             const islem = document.getElementById('islem_tipi').value;
-            const tur = document.getElementById('tur').value;
+            
+            // Gelir ise seçileni, Gider ise elle yazılanı al (Baş harfini büyütür)
+            let tur = '';
+            if (islem === 'Gelir') {
+                tur = document.getElementById('tur').value;
+            } else {
+                const rawTur = document.getElementById('tur_manuel').value.trim();
+                if (!rawTur) return alert("Lütfen bir gider türü yazınız.");
+                tur = rawTur.charAt(0).toUpperCase() + rawTur.slice(1).toLocaleLowerCase('tr-TR');
+            }
+
             const aciklama = document.getElementById('aciklama').value;
             const tutar = parseFloat(document.getElementById('tutar').value);
 
@@ -300,6 +321,8 @@
             } else { 
                 await addDoc(collection(db, "sera_islemler"), data); 
             }
+            
+            document.getElementById('tur_manuel').value = '';
             document.getElementById('aciklama').value = '';
             document.getElementById('tutar').value = '';
         };
@@ -314,11 +337,17 @@
                 document.getElementById('tarih').value = k.tarih;
                 document.getElementById('islem_tipi').value = k.islem;
                 window.updateTurler();
-                document.getElementById('tur').value = k.tur;
+                
+                if (k.islem === 'Gelir') {
+                    document.getElementById('tur').value = k.tur;
+                } else {
+                    document.getElementById('tur_manuel').value = k.tur;
+                }
+                
                 document.getElementById('aciklama').value = k.aciklama;
                 document.getElementById('tutar').value = k.tutar;
                 window.editId = id;
-                window.scrollTo({ top: 0, behavior: 'smooth' }); // Düzenlemeye tıklandığında yukarı kaydır
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         };
 
@@ -329,7 +358,10 @@
         window.render = function() {
             const tbody = document.getElementById('kayit_govdesi');
             tbody.innerHTML = '';
-            let toplamGelir = 0; let toplamGider = 0; let turOzetleri = {};
+            let toplamGelir = 0; 
+            let toplamGider = 0; 
+            let gelirOzetleri = {};
+            let giderOzetleri = {};
             let gosterilecekler = [...window.kayitlar];
 
             const bugun = new Date();
@@ -372,10 +404,15 @@
             document.getElementById('aktif_tarih_metni').innerText = tarihMetni;
 
             gosterilecekler.forEach(k => {
-                if(k.islem === 'Gelir') toplamGelir += k.tutar;
-                else toplamGider += k.tutar;
-                if(!turOzetleri[k.tur]) turOzetleri[k.tur] = 0;
-                turOzetleri[k.tur] += k.tutar;
+                if(k.islem === 'Gelir') {
+                    toplamGelir += k.tutar;
+                    if(!gelirOzetleri[k.tur]) gelirOzetleri[k.tur] = 0;
+                    gelirOzetleri[k.tur] += k.tutar;
+                } else {
+                    toplamGider += k.tutar;
+                    if(!giderOzetleri[k.tur]) giderOzetleri[k.tur] = 0;
+                    giderOzetleri[k.tur] += k.tutar;
+                }
             });
 
             const giderGruplari = {};
@@ -471,14 +508,38 @@
 
             const kalemDetaylari = document.getElementById('kalem_detaylari');
             kalemDetaylari.innerHTML = '';
-            let sortedTurler = Object.keys(turOzetleri).sort((a,b) => turOzetleri[b] - turOzetleri[a]);
-            sortedTurler.forEach(t => {
-                let div = document.createElement('div');
-                div.className = 'summary-item';
-                div.innerHTML = `<span>${t}</span> <strong>${window.formatMoney(turOzetleri[t])} ₺</strong>`;
-                kalemDetaylari.appendChild(div);
-            });
-        };
+
+            // 1. GELİRLER GRUBU
+            const gelirTurler = Object.keys(gelirOzetleri).sort((a, b) => gelirOzetleri[b] - gelirOzetleri[a]);
+            if (gelirTurler.length > 0) {
+                let gelirBaslik = document.createElement('div');
+                gelirBaslik.style.cssText = 'font-weight: bold; color: #008000; margin: 10px 0 5px 0; font-size: 12px; border-bottom: 1px solid #c3e6cb; padding-bottom: 2px;';
+                gelirBaslik.innerText = 'Gelirler';
+                kalemDetaylari.appendChild(gelirBaslik);
+
+                gelirTurler.forEach(t => {
+                    let div = document.createElement('div');
+                    div.className = 'summary-item';
+                    div.innerHTML = `<span>${t}</span> <strong>${window.formatMoney(gelirOzetleri[t])} ₺</strong>`;
+                    kalemDetaylari.appendChild(div);
+                });
+            }
+
+            // 2. GİDERLER GRUBU
+            const giderTurler = Object.keys(giderOzetleri).sort((a, b) => giderOzetleri[b] - giderOzetleri[a]);
+            if (giderTurler.length > 0) {
+                let giderBaslik = document.createElement('div');
+                giderBaslik.style.cssText = 'font-weight: bold; color: #cc0000; margin: 14px 0 5px 0; font-size: 12px; border-bottom: 1px solid #f5c6cb; padding-bottom: 2px;';
+                giderBaslik.innerText = 'Giderler';
+                kalemDetaylari.appendChild(giderBaslik);
+
+                giderTurler.forEach(t => {
+                    let div = document.createElement('div');
+                    div.className = 'summary-item';
+                    div.innerHTML = `<span>${t}</span> <strong>${window.formatMoney(giderOzetleri[t])} ₺</strong>`;
+                    kalemDetaylari.appendChild(div);
+                });
+            }
 
         window.onload = function() {
             document.getElementById('tarih').valueAsDate = new Date();
