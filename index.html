@@ -62,28 +62,18 @@
         .modal-content input { margin-bottom: 10px; width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc; }
         .modal-content button { padding: 8px 15px; cursor: pointer; border-radius: 4px; border: none; background: #007bff; color: white; margin-right: 5px; }
 
-        /* MOBİL UYUMLULUK (RESPONSIVE) KODLARI */
+        /* MOBİL UYUMLULUK */
         @media screen and (max-width: 768px) {
             body { margin: 10px; }
             .container { flex-direction: column; }
-            
-            .summary-panel { 
-                width: 100%; 
-                margin-top: 20px; 
-            }
-            
-            .top-bar { 
-                flex-direction: column; 
-                align-items: stretch; 
-            }
-            
+            .summary-panel { width: 100%; margin-top: 20px; }
+            .top-bar { flex-direction: column; align-items: stretch; }
             .top-bar input, .top-bar select, .top-bar button {
                 width: 100% !important;
                 margin-bottom: 5px;
-                font-size: 14px; /* Mobilde daha rahat tıklanması için */
+                font-size: 14px;
                 padding: 10px;
             }
-            
             .tabs { flex-direction: column; border-bottom: none; }
             .tablink { margin-right: 0; margin-bottom: 5px; border-radius: 4px; border-bottom: 1px solid #ccc; }
             .tablink.active { margin-bottom: 5px; border-bottom: 1px solid #ccc; }
@@ -100,7 +90,7 @@
             <option value="Gider">Gider</option>
         </select>
         <select id="tur"></select>
-        <input type="text" id="tur_manuel" placeholder="Gider Türü" style="display: none; width: 180px;">
+        <input type="text" id="tur_manuel" placeholder="Gider Türü (Örn: Gübre, İlaç)" style="display: none; width: 180px;">
         <input type="text" id="aciklama" placeholder="Açıklama / Not (Örn: Nakliye, İşçilik vb.)" style="width: 250px;">
         <input type="number" id="tutar" placeholder="Tutar (₺)" step="0.01" style="width: 100px;">
         <button onclick="kaydet()">Kaydet</button>
@@ -108,7 +98,6 @@
 
     <div class="container">
         <div class="main-content">
-            
             <div class="tabs">
                 <button class="tablink active" onclick="openTab(event, 'TabGenel')">Genel Kayıtlar (Tablo)</button>
                 <button class="tablink" onclick="openTab(event, 'TabGiderler')">Gider Grupları (Detaylı)</button>
@@ -141,7 +130,6 @@
                 <p style="color: #666; font-size: 12px; margin-top: 0;">Bu alanda seçtiğiniz tarih aralığındaki tüm giderler açıklamalarına göre alt gruplara ayrılarak gösterilmektedir.</p>
                 <div id="gider_gruplari_alani"></div>
             </div>
-
         </div>
 
         <div class="summary-panel">
@@ -220,7 +208,6 @@
         window.activeTimeBtn = null;
 
         const gelirTurleri = ["Yıldız Bal", "Muz Satışı", "Devlet Desteği", "Fide Satışı", "Diğer Gelir"];
-        <!-- const giderTurleri = ["Elektrik", "Su", "İlaç", "İşçilik", "Gübre", "Emlak Vergisi", "Öşür", "DSİ", "Dağıtılan Pay", "Naylon Çekimi", "Naylon", "Diğer"]; -->
 
         window.openTab = function(evt, tabName) {
             let i, tabcontent, tablinks;
@@ -299,7 +286,6 @@
             const tarih = document.getElementById('tarih').value;
             const islem = document.getElementById('islem_tipi').value;
             
-            // Gelir ise seçileni, Gider ise elle yazılanı al (Baş harfini büyütür)
             let tur = '';
             if (islem === 'Gelir') {
                 tur = document.getElementById('tur').value;
@@ -418,11 +404,6 @@
             const giderGruplari = {};
             let anaGiderToplamlari = {};
             
-            giderTurleri.forEach(tur => {
-                giderGruplari[tur] = {};
-                anaGiderToplamlari[tur] = 0;
-            });
-            
             gosterilecekler.forEach(k => {
                 if(k.islem === 'Gider') {
                     let tur = k.tur;
@@ -473,13 +454,13 @@
                 giderAlani.innerHTML = '<p style="color:#888; text-align:center; padding: 20px;">Bu tarih aralığında gösterilecek detaylı gider kaydı bulunmuyor.</p>';
             }
 
-            let tabloKayıtları = [...gosterilecekler];
+            let tabloKayitlari = [...gosterilecekler];
             if(window.currentFilter !== 'Hepsi') {
-                tabloKayıtları = tabloKayıtları.filter(k => k.islem === window.currentFilter);
+                tabloKayitlari = tabloKayitlari.filter(k => k.islem === window.currentFilter);
             }
-            tabloKayıtları.sort((a,b) => new Date(b.tarih) - new Date(a.tarih));
+            tabloKayitlari.sort((a,b) => new Date(b.tarih) - new Date(a.tarih));
 
-            tabloKayıtları.forEach(k => {
+            tabloKayitlari.forEach(k => {
                 let tr = document.createElement('tr');
                 let islemColor = k.islem === 'Gelir' ? 'color: green;' : 'color: red;';
                 tr.innerHTML = `
@@ -540,6 +521,7 @@
                     kalemDetaylari.appendChild(div);
                 });
             }
+        };
 
         window.onload = function() {
             document.getElementById('tarih').valueAsDate = new Date();
