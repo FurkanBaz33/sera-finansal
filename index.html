@@ -91,12 +91,13 @@
             <option value="Gider">Gider</option>
         </select>
         <select id="tur"></select>
-        <input type="text" id="tur_manuel" placeholder="Gider Türü" style="display: none; width: 180px;">
+        <input type="text" id="tur_manuel" placeholder="Gider Türü (Örn: Gübre, İlaç)" style="display: none; width: 180px;">
         <input type="text" id="aciklama" placeholder="Açıklama / Not (Örn: Nakliye, İşçilik vb.)" style="width: 250px;">
         <input type="number" id="tutar" placeholder="Tutar (₺)" step="0.01" style="width: 100px;">
         <button onclick="kaydet()">Kaydet</button>
         <input type="file" id="excel_dosya" accept=".xlsx, .xls, .csv" style="display: none;" onchange="excelAktar(event)">
         <button type="button" style="background-color: #28a745;" onclick="document.getElementById('excel_dosya').click()">Excel'den Aktar</button>
+        <button type="button" id="btn_excel_bagla" style="background-color: #17a2b8;" onclick="excelDosyaBaglaVeYaz()">Excel'e Aktar (Canlı Bağla)</button>
     </div>
 
     <div class="container">
@@ -203,6 +204,7 @@
         } catch (e) { console.error("Firebase başlatılamadı.", e); }
 
         window.kayitlar = [];
+        window.excelFileHandle = null;
         window.editId = null;
         window.currentFilter = 'Hepsi'; 
         window.currentTimeFilter = 'Tümü';
@@ -394,6 +396,70 @@
             };
 
             reader.readAsArrayBuffer(file);
+        };
+
+        function hazirlaExcelBuffer() {
+            const siraliKayitlar = [...window.kayitlar].sort((a, b) => new Date(b.tarih) - new Date(a.tarih));
+            const excelVerisi = siraliKayitlar.map(k => ({
+                "Tarih": k.tarih,
+                "İşlem Tipi": k.islem,
+                "Tür": k.tur,
+                "Açıklama": k.aciklama || "",
+                "Tutar": k.tutar
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(excelVerisi);
+            worksheet['!cols'] = [
+                { wch: 12 }, { wch: 12 }, { wch: 18 }, { wch: 35 }, { wch: 14 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Sera_Kayitlari");
+            return XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+        }
+
+        window.excelDosyaBaglaVeYaz = async function() {
+            if (window.kayitlar.length === 0) return alert("Dışa aktarılacak kayıt bulunamadı.");
+
+            if ('showSaveFilePicker' in window) {
+                try {
+                    window.excelFileHandle = await window.showSaveFilePicker({
+                        suggestedName: 'Muz_Serasi_Kayitlar.xlsx',
+                        types: [{
+                            description: 'Excel Dosyası',
+                            accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] }
+                        }]
+                    });
+                    
+                    await window.excelCanliGuncelle();
+                    const btn = document.getElementById('btn_excel_bagla');
+                    btn.innerText = "Excel Bağlı (Otomatik Güncelleniyor ✓)";
+                    btn.style.backgroundColor = "#20c997";
+                    alert("Excel dosyası bağlandı! Sayfa açık olduğu sürece yaptığınız her değişiklik doğrudan bu dosyanın içine kaydedilecek.");
+                } catch (err) {
+                    if (err.name !== 'AbortError') console.error(err);
+                }
+            } else {
+                const buffer = hazirlaExcelBuffer();
+                const blob = new Blob([buffer], { type: "application/octet-stream" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = `Muz_Serasi_${new Date().toISOString().split('T')[0]}.xlsx`;
+                link.click();
+            }
+        };
+
+        window.excelCanliGuncelle = async function() {
+            if (!window.excelFileHandle) return;
+            try {
+                const buffer = hazirlaExcelBuffer();
+                const writable = await window.excelFileHandle.createWritable();
+                await writable.write(buffer);
+                await writable.close();
+            } catch (err) {
+                console.error("Excel dosyası güncellenemedi:", err);
+                alert("Bağlı Excel dosyası güncellenemedi. Dosya bilgisayarınızda açık ise kapatıp tekrar deneyin.");
+            }
         };
 
         window.sil = async function(id) {
@@ -615,6 +681,10 @@
                     window.kayitlar = [];
                     snapshot.forEach((docSnap) => { window.kayitlar.push({ id: docSnap.id, ...docSnap.data() }); });
                     window.render();
+                    
+                    if (window.excelFileHandle) {
+                        window.excelCanliGuncelle();
+                    }
                 });
             } else { window.render(); }
         };
