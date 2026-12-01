@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Muz Serası Gelir Gider - Filtreli Ortak Sistem</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <style>
         * { box-sizing: border-box; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 13px; margin: 20px; background-color: #ffffff; color: #333; }
@@ -94,6 +95,8 @@
         <input type="text" id="aciklama" placeholder="Açıklama / Not (Örn: Nakliye, İşçilik vb.)" style="width: 250px;">
         <input type="number" id="tutar" placeholder="Tutar (₺)" step="0.01" style="width: 100px;">
         <button onclick="kaydet()">Kaydet</button>
+        <input type="file" id="excel_dosya" accept=".xlsx, .xls, .csv" style="display: none;" onchange="excelAktar(event)">
+        <button type="button" style="background-color: #28a745;" onclick="document.getElementById('excel_dosya').click()">Excel'den Aktar</button>
     </div>
 
     <div class="container">
@@ -165,17 +168,17 @@
 
     <!-- Özel Aralık Modalı -->
     <div id="ozelModal" class="modal">
-      <div class="modal-content">
-        <h4>Özel Tarih Aralığı Seçin</h4>
-        <label>Başlangıç:</label>
-        <input type="date" id="ozel_baslangic">
-        <br><br>
-        <label>Bitiş:</label>
-        <input type="date" id="ozel_bitis">
-        <br><br>
-        <button onclick="applyOzelAralik()">Uygula</button>
-        <button style="background-color: #6c757d;" onclick="document.getElementById('ozelModal').style.display='none'">İptal</button>
-      </div>
+        <div class="modal-content">
+            <h4>Özel Tarih Aralığı Seçin</h4>
+            <label>Başlangıç:</label>
+            <input type="date" id="ozel_baslangic">
+            <br><br>
+            <label>Bitiş:</label>
+            <input type="date" id="ozel_bitis">
+            <br><br>
+            <button onclick="applyOzelAralik()">Uygula</button>
+            <button style="background-color: #6c757d;" onclick="document.getElementById('ozelModal').style.display='none'">İptal</button>
+        </div>
     </div>
 
     <script type="module">
@@ -311,6 +314,86 @@
             document.getElementById('tur_manuel').value = '';
             document.getElementById('aciklama').value = '';
             document.getElementById('tutar').value = '';
+        };
+
+        window.excelAktar = async function(event) {
+            if (!db) return alert("Veritabanı bağlantısı yok.");
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(firstSheet);
+
+                    if (rows.length === 0) {
+                        return alert("Excel dosyası boş görünüyor.");
+                    }
+
+                    let eklenenSayisi = 0;
+
+                    for (const row of rows) {
+                        const rawTarih = row['Tarih'] || row['tarih'] || row['TARİH'];
+                        const rawIslem = (row['İşlem Tipi'] || row['Islem Tipi'] || row['işlem tipi'] || '').toString().trim();
+                        const rawTur = (row['Tür'] || row['Tur'] || row['tür'] || '').toString().trim();
+                        const aciklama = (row['Açıklama'] || row['Aciklama'] || row['açıklama'] || '').toString().trim();
+                        let rawTutar = row['Tutar'] || row['tutar'] || row['TUTAR'];
+
+                        let tarihStr = '';
+                        if (rawTarih instanceof Date) {
+                            const yil = rawTarih.getFullYear();
+                            const ay = String(rawTarih.getMonth() + 1).padStart(2, '0');
+                            const gun = String(rawTarih.getDate()).padStart(2, '0');
+                            tarihStr = `${yil}-${ay}-${gun}`;
+                        } else if (typeof rawTarih === 'string') {
+                            if (rawTarih.includes('.')) {
+                                const parts = rawTarih.trim().split('.');
+                                if (parts.length === 3) {
+                                    tarihStr = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                                }
+                            } else {
+                                tarihStr = rawTarih.trim();
+                            }
+                        }
+
+                        let islem = '';
+                        if (rawIslem.toLocaleLowerCase('tr-TR') === 'gelir') islem = 'Gelir';
+                        else if (rawIslem.toLocaleLowerCase('tr-TR') === 'gider') islem = 'Gider';
+
+                        if (typeof rawTutar === 'string') {
+                            rawTutar = parseFloat(rawTutar.replace(/\./g, '').replace(',', '.'));
+                        } else {
+                            rawTutar = parseFloat(rawTutar);
+                        }
+
+                        if (tarihStr && islem && rawTur && !isNaN(rawTutar) && rawTutar > 0) {
+                            const turFormatted = rawTur.charAt(0).toUpperCase() + rawTur.slice(1).toLocaleLowerCase('tr-TR');
+                            
+                            await addDoc(collection(db, "sera_islemler"), {
+                                tarih: tarihStr,
+                                islem: islem,
+                                tur: turFormatted,
+                                aciklama: aciklama,
+                                tutar: rawTutar,
+                                timestamp: new Date().getTime()
+                            });
+                            eklenenSayisi++;
+                        }
+                    }
+
+                    alert(`${eklenenSayisi} adet kayıt Excel'den başarıyla aktarıldı!`);
+                } catch (err) {
+                    console.error(err);
+                    alert("Excel dosyası okunurken bir hata oluştu. Sütun başlıklarını kontrol edin.");
+                } finally {
+                    event.target.value = '';
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
         };
 
         window.sil = async function(id) {
