@@ -563,23 +563,24 @@
             let anaGiderToplamlari = {};
             
             gosterilecekler.forEach(k => {
-                if(k.islem === 'Gider') {
-                    let tur = k.tur;
-                    if(!giderGruplari[tur]) { 
-                        giderGruplari[tur] = {}; 
-                        anaGiderToplamlari[tur] = 0; 
+                if(k.islem === 'Gelir') {
+                    toplamGelir += k.tutar;
+                    if(!gelirOzetleri[k.tur]) gelirOzetleri[k.tur] = 0;
+                    gelirOzetleri[k.tur] += k.tutar;
+                } else {
+                    const turKucuk = (k.tur || '').trim().toLocaleLowerCase('tr-TR');
+                    if (turKucuk === 'dağıtılan pay') {
+                        toplamDagitilanPay += k.tutar;
+                    } else {
+                        toplamGider += k.tutar;
                     }
-                    
-                    let aciklama = (k.aciklama || "Açıklama Girilmemiş").trim();
-                    let aciklamaNormalize = aciklama.charAt(0).toUpperCase() + aciklama.slice(1).toLowerCase();
 
-                    if(!giderGruplari[tur][aciklamaNormalize]) {
-                        giderGruplari[tur][aciklamaNormalize] = 0;
-                    }
-                    giderGruplari[tur][aciklamaNormalize] += k.tutar;
-                    anaGiderToplamlari[tur] += k.tutar;
+                    
+                    if(!giderOzetleri[k.tur]) giderOzetleri[k.tur] = 0;
+                    giderOzetleri[k.tur] += k.tutar;
                 }
             });
+
 
             const giderAlani = document.getElementById('gider_gruplari_alani');
             giderAlani.innerHTML = '';
