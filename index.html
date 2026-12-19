@@ -156,8 +156,12 @@
                 <span>Toplam Gider</span>
                 <span id="toplam_gider" class="text-red">0.00 ₺</span>
             </div>
+            <div class="summary-item">
+                <span>Dağıtılan Pay</span>
+                <span id="dagitilan_pay" style="color: #d97706; font-weight: bold;">0.00 ₺</span>
+            </div>
             <div class="summary-item bold" id="kalan_container">
-                <span>Kalan (Net)</span>
+                <span>Kalan</span>
                 <span id="kalan">0.00 ₺</span>
             </div>
             <div class="tur-ozetleri">
@@ -494,7 +498,8 @@
             const tbody = document.getElementById('kayit_govdesi');
             tbody.innerHTML = '';
             let toplamGelir = 0; 
-            let toplamGider = 0; 
+            let toplamGider = 0;
+            let toplamDagitilanPay = 0;
             let gelirOzetleri = {};
             let giderOzetleri = {};
             let gosterilecekler = [...window.kayitlar];
@@ -544,6 +549,10 @@
                     if(!gelirOzetleri[k.tur]) gelirOzetleri[k.tur] = 0;
                     gelirOzetleri[k.tur] += k.tutar;
                 } else {
+                    const turKucuk = (k.tur || '').trim().toLocaleLowerCase('tr-TR');
+                    if (turKucuk === 'dağıtılan pay') {
+                        toplamDagitilanPay += k.tutar;
+                    } else {
                     toplamGider += k.tutar;
                     if(!giderOzetleri[k.tur]) giderOzetleri[k.tur] = 0;
                     giderOzetleri[k.tur] += k.tutar;
@@ -628,8 +637,9 @@
 
             document.getElementById('toplam_gelir').innerText = window.formatMoney(toplamGelir) + ' ₺';
             document.getElementById('toplam_gider').innerText = window.formatMoney(toplamGider) + ' ₺';
+            document.getElementById('dagitilan_pay').innerText = window.formatMoney(toplamDagitilanPay) + ' ₺';
             
-            const kalan = toplamGelir - toplamGider;
+            const kalan = toplamGelir - toplamGider - toplamDagitilanPay;
             const kalanEl = document.getElementById('kalan');
             kalanEl.innerText = window.formatMoney(kalan) + ' ₺';
             if(kalan > 0) kalanEl.className = 'text-green';
