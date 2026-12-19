@@ -544,17 +544,19 @@
             document.getElementById('aktif_tarih_metni').innerText = tarihMetni;
 
             gosterilecekler.forEach(k => {
-                if(k.islem === 'Gelir') {
+                if (k.islem === 'Gelir') {
                     toplamGelir += k.tutar;
-                    if(!gelirOzetleri[k.tur]) gelirOzetleri[k.tur] = 0;
+                    if (!gelirOzetleri[k.tur]) gelirOzetleri[k.tur] = 0;
                     gelirOzetleri[k.tur] += k.tutar;
                 } else {
                     const turKucuk = (k.tur || '').trim().toLocaleLowerCase('tr-TR');
                     if (turKucuk === 'dağıtılan pay') {
                         toplamDagitilanPay += k.tutar;
                     } else {
-                    toplamGider += k.tutar;
-                    if(!giderOzetleri[k.tur]) giderOzetleri[k.tur] = 0;
+                        toplamGider += k.tutar;
+                    }
+
+                    if (!giderOzetleri[k.tur]) giderOzetleri[k.tur] = 0;
                     giderOzetleri[k.tur] += k.tutar;
                 }
             });
