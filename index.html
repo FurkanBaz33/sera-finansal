@@ -89,6 +89,7 @@
         <select id="islem_tipi" onchange="updateTurler()">
             <option value="Gelir">Gelir</option>
             <option value="Gider">Gider</option>
+            <option value="Alacak">Alacak</option>
         </select>
         <select id="tur"></select>
         <input type="text" id="tur_manuel" placeholder="Gider Türü (Örn: Gübre, İlaç)" style="display: none; width: 180px;">
@@ -112,6 +113,7 @@
                     <button id="btn_hepsi" class="active" onclick="setTableFilter('Hepsi')">Tümü</button>
                     <button id="btn_gelir" onclick="setTableFilter('Gelir')">Sadece Gelirler</button>
                     <button id="btn_gider" onclick="setTableFilter('Gider')">Sadece Giderler</button>
+                    <button id="btn_alacak" onclick="setTableFilter('Alacak')">Sadece Alacaklar</button>
                 </div>
                 <div style="overflow-x: auto; width: 100%;">
                     <table>
@@ -163,6 +165,10 @@
             <div class="summary-item bold" id="kalan_container">
                 <span>Kalan</span>
                 <span id="kalan">0.00 ₺</span>
+            </div>
+            <div class="summary-item" style="margin-top: 8px; border-top: 1px solid #ddd; padding-top: 6px;">
+                <span>Toplam Alacak</span>
+                <span id="toplam_alacak" style="color: #0d6efd; font-weight: bold;">0.00 ₺</span>
             </div>
             <div class="tur-ozetleri">
                 <h4>Kalemlere Göre Toplamlar</h4>
@@ -252,16 +258,22 @@
             } else {
                 turSelect.style.display = 'none';
                 turManuel.style.display = 'inline-block';
+                turManuel.placeholder = islem === 'Alacak' 
+                    ? 'Alacak Türü / Kişi (Örn: Halci Ahmet)' 
+                    : 'Gider Türü (Örn: Gübre, İlaç)';
             }
         };
+
 
         window.setTableFilter = function(filter) {
             window.currentFilter = filter;
             document.getElementById('btn_hepsi').className = filter === 'Hepsi' ? 'active' : '';
             document.getElementById('btn_gelir').className = filter === 'Gelir' ? 'active' : '';
             document.getElementById('btn_gider').className = filter === 'Gider' ? 'active' : '';
+            document.getElementById('btn_alacak').className = filter === 'Alacak' ? 'active' : '';
             window.render();
         };
+
 
         window.setTimeFilter = function(filter, btnElement) {
             window.currentTimeFilter = filter;
@@ -300,7 +312,8 @@
                 tur = document.getElementById('tur').value;
             } else {
                 const rawTur = document.getElementById('tur_manuel').value.trim();
-                if (!rawTur) return alert("Lütfen bir gider türü yazınız.");
+                if (!rawTur) return alert(`Lütfen bir ${islem.toLocaleLowerCase('tr-TR')} türü yazınız.`);
+
                 tur = rawTur.charAt(0).toUpperCase() + rawTur.slice(1).toLocaleLowerCase('tr-TR');
             }
 
@@ -368,6 +381,7 @@
                         let islem = '';
                         if (rawIslem.toLocaleLowerCase('tr-TR') === 'gelir') islem = 'Gelir';
                         else if (rawIslem.toLocaleLowerCase('tr-TR') === 'gider') islem = 'Gider';
+                        else if (rawIslem.toLocaleLowerCase('tr-TR') === 'alacak') islem = 'Alacak';
 
                         if (typeof rawTutar === 'string') {
                             rawTutar = parseFloat(rawTutar.replace(/\./g, '').replace(',', '.'));
@@ -500,6 +514,8 @@
             let toplamGelir = 0; 
             let toplamGider = 0;
             let toplamDagitilanPay = 0;
+            let toplamAlacak = 0;
+            let alacakOzetleri = {};
             let gelirOzetleri = {};
             let giderOzetleri = {};
             let gosterilecekler = [...window.kayitlar];
@@ -548,6 +564,10 @@
                     toplamGelir += k.tutar;
                     if (!gelirOzetleri[k.tur]) gelirOzetleri[k.tur] = 0;
                     gelirOzetleri[k.tur] += k.tutar;
+                } else if (k.islem === 'Alacak') {
+                    toplamAlacak += k.tutar;
+                    if (!alacakOzetleri[k.tur]) alacakOzetleri[k.tur] = 0;
+                    alacakOzetleri[k.tur] += k.tutar;
                 } else {
                     const turKucuk = (k.tur || '').trim().toLocaleLowerCase('tr-TR');
                     if (turKucuk === 'dağıtılan pay') {
@@ -560,6 +580,7 @@
                     giderOzetleri[k.tur] += k.tutar;
                 }
             });
+
 
             const giderGruplari = {};
             let anaGiderToplamlari = {};
@@ -624,7 +645,7 @@
 
             tabloKayitlari.forEach(k => {
                 let tr = document.createElement('tr');
-                let islemColor = k.islem === 'Gelir' ? 'color: green;' : 'color: red;';
+                let islemColor = k.islem === 'Gelir' ? 'color: green;' : (k.islem === 'Alacak' ? 'color: #0d6efd;' : 'color: red;');
                 tr.innerHTML = `
                     <td style="white-space:nowrap;">${k.tarih}</td>
                     <td style="${islemColor} font-weight:bold;">${k.islem}</td>
@@ -642,6 +663,7 @@
             document.getElementById('toplam_gelir').innerText = window.formatMoney(toplamGelir) + ' ₺';
             document.getElementById('toplam_gider').innerText = window.formatMoney(toplamGider) + ' ₺';
             document.getElementById('dagitilan_pay').innerText = window.formatMoney(toplamDagitilanPay) + ' ₺';
+            document.getElementById('toplam_alacak').innerText = window.formatMoney(toplamAlacak) + ' ₺';
             
             const kalan = toplamGelir - toplamGider - toplamDagitilanPay;
             const kalanEl = document.getElementById('kalan');
@@ -681,6 +703,22 @@
                     let div = document.createElement('div');
                     div.className = 'summary-item';
                     div.innerHTML = `<span>${t}</span> <strong>${window.formatMoney(giderOzetleri[t])} ₺</strong>`;
+                    kalemDetaylari.appendChild(div);
+                });
+            }
+
+            // 3. ALACAKLAR GRUBU
+            const alacakTurler = Object.keys(alacakOzetleri).sort((a, b) => alacakOzetleri[b] - alacakOzetleri[a]);
+            if (alacakTurler.length > 0) {
+                let alacakBaslik = document.createElement('div');
+                alacakBaslik.style.cssText = 'font-weight: bold; color: #0d6efd; margin: 14px 0 5px 0; font-size: 12px; border-bottom: 1px solid #b6d4fe; padding-bottom: 2px;';
+                alacakBaslik.innerText = 'Alacaklar';
+                kalemDetaylari.appendChild(alacakBaslik);
+
+                alacakTurler.forEach(t => {
+                    let div = document.createElement('div');
+                    div.className = 'summary-item';
+                    div.innerHTML = `<span>${t}</span> <strong>${window.formatMoney(alacakOzetleri[t])} ₺</strong>`;
                     kalemDetaylari.appendChild(div);
                 });
             }
